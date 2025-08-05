@@ -1,0 +1,114 @@
+package com.transplant.service;
+
+import com.transplant.entity.{{ service.entity_name }};
+import com.transplant.repository.{{ service.entity_name }}Repository;
+import com.transplant.dto.{{ service.entity_name }}Dto;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+@Transactional
+public class {{ service.name }} {
+    
+    private final {{ service.entity_name }}Repository {{ service.entity_name | lower }}Repository;
+    
+    {% for method in service.methods %}
+    {% if method.type == 'findAll' %}
+    @Transactional(readOnly = true)
+    public List<{{ service.entity_name }}Dto> {{ method.name }}() {
+        log.info("Finding all {{ service.entity_name | lower }}s");
+        return {{ service.entity_name | lower }}Repository.findAll()
+            .stream()
+            .map(this::convertToDto)
+            .collect(Collectors.toList());
+    }
+    
+    {% elif method.type == 'findById' %}
+    @Transactional(readOnly = true)
+    public Optional<{{ service.entity_name }}Dto> {{ method.name }}(Long id) {
+        log.info("Finding {{ service.entity_name | lower }} by id: {}", id);
+        return {{ service.entity_name | lower }}Repository.findById(id)
+            .map(this::convertToDto);
+    }
+    
+    {% elif method.type == 'save' %}
+    public {{ service.entity_name }}Dto {{ method.name }}({{ service.entity_name }}Dto dto) {
+        log.info("Saving {{ service.entity_name | lower }}: {}", dto);
+        {{ service.entity_name }} entity = convertToEntity(dto);
+        {{ service.entity_name }} savedEntity = {{ service.entity_name | lower }}Repository.save(entity);
+        return convertToDto(savedEntity);
+    }
+    
+    {% elif method.type == 'update' %}
+    public {{ service.entity_name }}Dto {{ method.name }}(Long id, {{ service.entity_name }}Dto dto) {
+        log.info("Updating {{ service.entity_name | lower }} with id: {}", id);
+        return {{ service.entity_name | lower }}Repository.findById(id)
+            .map(existingEntity -> {
+                updateEntityFromDto(existingEntity, dto);
+                {{ service.entity_name }} updatedEntity = {{ service.entity_name | lower }}Repository.save(existingEntity);
+                return convertToDto(updatedEntity);
+            })
+            .orElseThrow(() -> new RuntimeException("{{ service.entity_name }} not found with id: " + id));
+    }
+    
+    {% elif method.type == 'delete' %}
+    public void {{ method.name }}(Long id) {
+        log.info("Deleting {{ service.entity_name | lower }} with id: {}", id);
+        {{ service.entity_name | lower }}Repository.deleteById(id);
+    }
+    
+    {% elif method.type == 'custom' %}
+    {% if method.parameters %}
+    public {{ method.return_type }} {{ method.name }}({% for param in method.parameters %}{{ param.type }} {{ param.name }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+        log.info("Executing custom method {{ method.name }}");
+        // TODO: Implement custom business logic
+        {% if method.return_type != 'void' %}
+        return null; // TODO: Implement return value
+        {% endif %}
+    }
+    {% else %}
+    public {{ method.return_type }} {{ method.name }}() {
+        log.info("Executing custom method {{ method.name }}");
+        // TODO: Implement custom business logic
+        {% if method.return_type != 'void' %}
+        return null; // TODO: Implement return value
+        {% endif %}
+    }
+    {% endif %}
+    
+    {% endif %}
+    {% endfor %}
+    
+    // Conversion methods
+    private {{ service.entity_name }}Dto convertToDto({{ service.entity_name }} entity) {
+        {{ service.entity_name }}Dto dto = new {{ service.entity_name }}Dto();
+        {% for field in service.entity_fields %}
+        dto.set{{ field.name | title }}(entity.get{{ field.name | title }}());
+        {% endfor %}
+        return dto;
+    }
+    
+    private {{ service.entity_name }} convertToEntity({{ service.entity_name }}Dto dto) {
+        {{ service.entity_name }} entity = new {{ service.entity_name }}();
+        {% for field in service.entity_fields %}
+        entity.set{{ field.name | title }}(dto.get{{ field.name | title }}());
+        {% endfor %}
+        return entity;
+    }
+    
+    private void updateEntityFromDto({{ service.entity_name }} entity, {{ service.entity_name }}Dto dto) {
+        {% for field in service.entity_fields %}
+        if (dto.get{{ field.name | title }}() != null) {
+            entity.set{{ field.name | title }}(dto.get{{ field.name | title }}());
+        }
+        {% endfor %}
+    }
+} 

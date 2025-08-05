@@ -1,0 +1,199 @@
+import React, { useState, useEffect } from 'react';
+import { {{ component.entity_name }} } from '../interfaces/{{ component.entity_name }}';
+{% if component.create_dto %}
+import { Create{{ component.entity_name }}Dto } from '../interfaces/{{ component.entity_name }}';
+{% endif %}
+{% if component.update_dto %}
+import { Update{{ component.entity_name }}Dto } from '../interfaces/{{ component.entity_name }}';
+{% endif %}
+{% if component.search_params %}
+import { {{ component.entity_name }}SearchParams } from '../interfaces/{{ component.entity_name }}';
+{% endif %}
+
+interface {{ component.name }}Props {
+    data?: {{ component.entity_name }};
+    onSave?: (data: {{ component.entity_name }}) => void;
+    onCancel?: () => void;
+    mode?: 'create' | 'edit' | 'view';
+}
+
+export const {{ component.name }}: React.FC<{{ component.name }}Props> = ({ 
+    data, 
+    onSave, 
+    onCancel, 
+    mode = 'view' 
+}) => {
+    const [formData, setFormData] = useState<{{ component.entity_name }}>(data || {});
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (data) {
+            setFormData(data);
+        }
+    }, [data]);
+
+    const handleInputChange = (field: string, value: any) => {
+        setFormData(prev => ({
+            ...prev,
+            [field]: value
+        }));
+        
+        // Clear error when user starts typing
+        if (errors[field]) {
+            setErrors(prev => ({
+                ...prev,
+                [field]: ''
+            }));
+        }
+    };
+
+    const validateForm = (): boolean => {
+        const newErrors: Record<string, string> = {};
+        
+        {% for field in component.fields %}
+        {% if field.required %}
+        if (!formData.{{ field.name }}) {
+            newErrors.{{ field.name }} = '{{ field.display_name | default(field.name) }} is required';
+        }
+        {% endif %}
+        {% endfor %}
+        
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        
+        if (!validateForm()) {
+            return;
+        }
+        
+        setIsLoading(true);
+        try {
+            if (onSave) {
+                await onSave(formData);
+            }
+        } catch (error) {
+            console.error('Error saving {{ component.entity_name | lower }}:', error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleCancel = () => {
+        if (onCancel) {
+            onCancel();
+        }
+    };
+
+    return (
+        <div className="max-w-2xl mx-auto p-6 bg-white rounded-lg shadow-md">
+            <h2 className="text-2xl font-bold mb-6 text-gray-800">
+                {% if mode == 'create' %}
+                Create New {{ component.entity_name }}
+                {% elif mode == 'edit' %}
+                Edit {{ component.entity_name }}
+                {% else %}
+                {{ component.entity_name }} Details
+                {% endif %}
+            </h2>
+            
+            <form onSubmit={handleSubmit} className="space-y-4">
+                {% for field in component.fields %}
+                <div>
+                    <label 
+                        htmlFor="{{ field.name }}" 
+                        className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                        {{ field.display_name | default(field.name | title) }}
+                        {% if field.required %}
+                        <span className="text-red-500">*</span>
+                        {% endif %}
+                    </label>
+                    
+                    {% if field.type == 'textarea' %}
+                    <textarea
+                        id="{{ field.name }}"
+                        name="{{ field.name }}"
+                        value={formData.{{ field.name }} || ''}
+                        onChange={(e) => handleInputChange('{{ field.name }}', e.target.value)}
+                        disabled={mode === 'view'}
+                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            errors.{{ field.name }} ? 'border-red-500' : 'border-gray-300'
+                        } ${mode === 'view' ? 'bg-gray-100' : ''}`}
+                        rows={3}
+                        placeholder="Enter {{ field.display_name | default(field.name) | lower }}"
+                    />
+                    {% elif field.type == 'select' %}
+                    <select
+                        id="{{ field.name }}"
+                        name="{{ field.name }}"
+                        value={formData.{{ field.name }} || ''}
+                        onChange={(e) => handleInputChange('{{ field.name }}', e.target.value)}
+                        disabled={mode === 'view'}
+                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            errors.{{ field.name }} ? 'border-red-500' : 'border-gray-300'
+                        } ${mode === 'view' ? 'bg-gray-100' : ''}`}
+                    >
+                        <option value="">Select {{ field.display_name | default(field.name) | lower }}</option>
+                        {% for option in field.options %}
+                        <option value="{{ option.value }}">{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                    {% elif field.type == 'checkbox' %}
+                    <input
+                        type="checkbox"
+                        id="{{ field.name }}"
+                        name="{{ field.name }}"
+                        checked={formData.{{ field.name }} || false}
+                        onChange={(e) => handleInputChange('{{ field.name }}', e.target.checked)}
+                        disabled={mode === 'view'}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    {% else %}
+                    <input
+                        type="{{ field.input_type | default('text') }}"
+                        id="{{ field.name }}"
+                        name="{{ field.name }}"
+                        value={formData.{{ field.name }} || ''}
+                        onChange={(e) => handleInputChange('{{ field.name }}', e.target.value)}
+                        disabled={mode === 'view'}
+                        className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            errors.{{ field.name }} ? 'border-red-500' : 'border-gray-300'
+                        } ${mode === 'view' ? 'bg-gray-100' : ''}`}
+                        placeholder="Enter {{ field.display_name | default(field.name) | lower }}"
+                    />
+                    {% endif %}
+                    
+                    {errors.{{ field.name }} && (
+                        <p className="mt-1 text-sm text-red-600">{errors.{{ field.name }}}</p>
+                    )}
+                </div>
+                {% endfor %}
+                
+                <div className="flex justify-end space-x-3 pt-4">
+                    {mode !== 'view' && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleCancel}
+                                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isLoading}
+                                className="px-4 py-2 text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                            >
+                                {isLoading ? 'Saving...' : 'Save'}
+                            </button>
+                        </>
+                    )}
+                </div>
+            </form>
+        </div>
+    );
+}; 

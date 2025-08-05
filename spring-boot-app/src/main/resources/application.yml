@@ -1,0 +1,194 @@
+spring:
+  application:
+    name: transplant-management-system
+  
+  profiles:
+    active: dev
+  
+  # データベース設定
+  datasource:
+    url: jdbc:db2://localhost:50000/TRANSPLANT
+    username: db2admin
+    password: password
+    driver-class-name: com.ibm.db2.jcc.DB2Driver
+    
+    # コネクションプール設定
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  
+  # JPA設定
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.DB2Dialect
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 20
+          fetch_size: 20
+        cache:
+          use_second_level_cache: true
+          use_query_cache: true
+          region:
+            factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
+  
+  # Flyway設定
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  
+  # キャッシュ設定
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=600s
+  
+  # セキュリティ設定
+  security:
+    user:
+      name: admin
+      password: admin123
+      roles: ADMIN
+
+# サーバー設定
+server:
+  port: 8080
+  servlet:
+    context-path: /
+  
+  # エラーハンドリング
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: never
+
+# ログ設定
+logging:
+  level:
+    com.transplant: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/transplant-app.log
+
+# Swagger設定
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+# Actuator設定
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# アプリケーション固有設定
+transplant:
+  # 適合性チェック設定
+  compatibility:
+    min-match-score: 70
+    blood-type-weight: 40
+    tissue-type-weight: 30
+    age-weight: 20
+    urgency-weight: 10
+  
+  # 通知設定
+  notification:
+    email:
+      enabled: true
+      from: transplant-system@example.com
+    sms:
+      enabled: false
+  
+  # レポート設定
+  reporting:
+    auto-generate: true
+    schedule: "0 0 6 * * *"  # 毎日6時に実行
+    retention-days: 365
+
+---
+# 開発環境設定
+spring:
+  config:
+    activate:
+      on-profile: dev
+  
+  datasource:
+    url: jdbc:db2://localhost:50000/TRANSPLANT_DEV
+    username: db2dev
+    password: dev123
+  
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+  
+  flyway:
+    enabled: true
+
+logging:
+  level:
+    com.transplant: DEBUG
+    org.springframework.web: DEBUG
+
+---
+# 本番環境設定
+spring:
+  config:
+    activate:
+      on-profile: prod
+  
+  datasource:
+    url: jdbc:db2://${DB2_HOST:localhost}:${DB2_PORT:50000}/${DB2_DATABASE:TRANSPLANT_PROD}
+    username: ${DB2_USERNAME:db2prod}
+    password: ${DB2_PASSWORD:prod123}
+  
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+  
+  flyway:
+    enabled: true
+
+logging:
+  level:
+    com.transplant: INFO
+    org.springframework.web: WARN
+
+server:
+  port: ${SERVER_PORT:8080}
+
+transplant:
+  notification:
+    email:
+      enabled: true
+      from: ${EMAIL_FROM:transplant-system@example.com}
+    sms:
+      enabled: ${SMS_ENABLED:false} 

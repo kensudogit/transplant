@@ -1,0 +1,87 @@
+package com.transplant.repository;
+
+import com.transplant.entity.{{ repository.entity_name }};
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface {{ repository.name }} extends JpaRepository<{{ repository.entity_type }}, {{ repository.id_type }}> {
+    
+    // Basic CRUD operations are automatically provided by JpaRepository
+    
+    // Custom finder methods
+    {% for field in repository.fields %}
+    Optional<{{ repository.entity_type }}> findBy{{ field.name | title }}({{ field.java_type }} {{ field.name }});
+    
+    List<{{ repository.entity_type }}> findAllBy{{ field.name | title }}({{ field.java_type }} {{ field.name }});
+    
+    {% if field.searchable %}
+    @Query("SELECT e FROM {{ repository.entity_type }} e WHERE e.{{ field.name }} LIKE %:{{ field.name }}%")
+    List<{{ repository.entity_type }}> findBy{{ field.name | title }}Containing(@Param("{{ field.name }}") {{ field.java_type }} {{ field.name }});
+    {% endif %}
+    {% endfor %}
+    
+    // Custom queries
+    {% for query in repository.custom_queries %}
+    @Query("{{ query.jpql }}")
+    {{ query.return_type }} {{ query.method_name }}({% for param in query.parameters %}{{ param.type }} {{ param.name }}{% if not loop.last %}, {% endif %}{% endfor %});
+    
+    {% endfor %}
+    
+    // Native queries for complex operations
+    {% for native_query in repository.native_queries %}
+    @Query(value = "{{ native_query.sql }}", nativeQuery = true)
+    {{ native_query.return_type }} {{ native_query.method_name }}({% for param in native_query.parameters %}{{ param.type }} {{ param.name }}{% if not loop.last %}, {% endif %}{% endfor %});
+    
+    {% endfor %}
+    
+    // Bulk operations
+    {% if repository.bulk_operations %}
+    @Query("DELETE FROM {{ repository.entity_type }} e WHERE e.{{ repository.bulk_delete_field }} = :{{ repository.bulk_delete_field }}")
+    void deleteBy{{ repository.bulk_delete_field | title }}(@Param("{{ repository.bulk_delete_field }}") {{ repository.bulk_delete_field_type }} {{ repository.bulk_delete_field }});
+    
+    @Query("UPDATE {{ repository.entity_type }} e SET e.{{ repository.bulk_update_field }} = :newValue WHERE e.{{ repository.bulk_update_condition_field }} = :{{ repository.bulk_update_condition_field }}")
+    void update{{ repository.bulk_update_field | title }}By{{ repository.bulk_update_condition_field | title }}(@Param("newValue") {{ repository.bulk_update_field_type }} newValue, @Param("{{ repository.bulk_update_condition_field }}") {{ repository.bulk_update_condition_field_type }} {{ repository.bulk_update_condition_field }});
+    {% endif %}
+    
+    // Statistics and analytics
+    {% if repository.statistics %}
+    @Query("SELECT COUNT(e) FROM {{ repository.entity_type }} e")
+    long countAll();
+    
+    @Query("SELECT COUNT(e) FROM {{ repository.entity_type }} e WHERE e.{{ repository.statistics_field }} = :{{ repository.statistics_field }}")
+    long countBy{{ repository.statistics_field | title }}(@Param("{{ repository.statistics_field }}") {{ repository.statistics_field_type }} {{ repository.statistics_field }});
+    
+    @Query("SELECT AVG(e.{{ repository.aggregation_field }}) FROM {{ repository.entity_type }} e")
+    Double getAverage{{ repository.aggregation_field | title }}();
+    
+    @Query("SELECT MAX(e.{{ repository.aggregation_field }}) FROM {{ repository.entity_type }} e")
+    {{ repository.aggregation_field_type }} getMax{{ repository.aggregation_field | title }}();
+    
+    @Query("SELECT MIN(e.{{ repository.aggregation_field }}) FROM {{ repository.entity_type }} e")
+    {{ repository.aggregation_field_type }} getMin{{ repository.aggregation_field | title }}();
+    {% endif %}
+    
+    // Pagination and sorting
+    {% if repository.pagination %}
+    @Query("SELECT e FROM {{ repository.entity_type }} e ORDER BY e.{{ repository.sort_field }} {{ repository.sort_direction | default('ASC') }}")
+    List<{{ repository.entity_type }}> findAllOrderBy{{ repository.sort_field | title }}{{ repository.sort_direction | default('Asc') }}();
+    
+    @Query("SELECT e FROM {{ repository.entity_type }} e WHERE e.{{ repository.filter_field }} = :{{ repository.filter_field }} ORDER BY e.{{ repository.sort_field }} {{ repository.sort_direction | default('ASC') }}")
+    List<{{ repository.entity_type }}> findBy{{ repository.filter_field | title }}OrderBy{{ repository.sort_field | title }}{{ repository.sort_direction | default('Asc') }}(@Param("{{ repository.filter_field }}") {{ repository.filter_field_type }} {{ repository.filter_field }});
+    {% endif %}
+    
+    // Exists checks
+    {% for field in repository.fields %}
+    boolean existsBy{{ field.name | title }}({{ field.java_type }} {{ field.name }});
+    {% endfor %}
+    
+    // Delete operations
+    {% for field in repository.fields %}
+    void deleteBy{{ field.name | title }}({{ field.java_type }} {{ field.name }});
+    {% endfor %}
+} 

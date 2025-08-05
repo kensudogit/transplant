@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: service-registry
+  
+  profiles:
+    active: dev
+  
+  cloud:
+    config:
+      uri: http://localhost:8888
+      fail-fast: false
+
+# サーバー設定
+server:
+  port: 8761
+
+# Eureka設定
+eureka:
+  instance:
+    hostname: localhost
+    prefer-ip-address: true
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 1000
+    wait-time-in-ms-when-sync-empty: 0
+
+# ログ設定
+logging:
+  level:
+    com.netflix.eureka: DEBUG
+    com.netflix.discovery: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Actuator設定
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,eureka
+  endpoint:
+    health:
+      show-details: always
+
+---
+# 開発環境設定
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+eureka:
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 1000
+
+logging:
+  level:
+    com.transplant: DEBUG
+
+---
+# 本番環境設定
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:service-registry}
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_HOSTNAME:service-registry}:8761/eureka/
+  server:
+    enable-self-preservation: true
+    eviction-interval-timer-in-ms: 60000
+
+logging:
+  level:
+    com.transplant: INFO
+    com.netflix.eureka: WARN
+
+server:
+  port: ${SERVER_PORT:8761} 

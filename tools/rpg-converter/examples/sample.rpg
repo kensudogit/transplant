@@ -1,0 +1,44 @@
+     H
+     FCUSTOMER  UF   E           K DISK
+     FORDER     UF   E           K DISK
+     I        DS
+     I         1  10CUSTID
+     I        11  30CUSTNAME
+     I        31  50CUSTADDR
+     I        51  60CUSTPHONE
+     I        61  70CUSTEMAIL
+     I        71  80CUSTSTATUS
+     I        DS
+     I         1  10ORDERID
+     I        11  20CUSTID
+     I        21  30ORDERDATE
+     I        31  40ORDERAMT
+     I        41  50ORDERSTATUS
+     C     *ENTRY        PLIST
+     C                   PARM                    CUSTID
+     C                   PARM                    ORDERID
+     C     CUSTID        CHAIN     CUSTOMER
+     C                   IF        %FOUND
+     C                   EVAL      CUSTNAME = CUSTNAME
+     C                   EVAL      CUSTADDR = CUSTADDR
+     C                   EVAL      CUSTPHONE = CUSTPHONE
+     C                   EVAL      CUSTEMAIL = CUSTEMAIL
+     C                   EVAL      CUSTSTATUS = CUSTSTATUS
+     C                   ELSE
+     C                   EVAL      CUSTNAME = 'NOT FOUND'
+     C                   EVAL      CUSTADDR = 'NOT FOUND'
+     C                   EVAL      CUSTPHONE = 'NOT FOUND'
+     C                   EVAL      CUSTEMAIL = 'NOT FOUND'
+     C                   EVAL      CUSTSTATUS = 'INACTIVE'
+     C                   ENDIF
+     C     ORDERID       CHAIN     ORDER
+     C                   IF        %FOUND
+     C                   EVAL      ORDERDATE = ORDERDATE
+     C                   EVAL      ORDERAMT = ORDERAMT
+     C                   EVAL      ORDERSTATUS = ORDERSTATUS
+     C                   ELSE
+     C                   EVAL      ORDERDATE = '00000000'
+     C                   EVAL      ORDERAMT = 0
+     C                   EVAL      ORDERSTATUS = 'NOT FOUND'
+     C                   ENDIF
+     C                   SETON                                        LR 

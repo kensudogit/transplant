@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: config-server
+  
+  profiles:
+    active: dev
+  
+  cloud:
+    config:
+      server:
+        git:
+          uri: https://github.com/transplant/config-repo
+          default-label: main
+          search-paths: config
+          clone-on-start: true
+          timeout: 10
+        native:
+          search-locations: classpath:/config
+
+# サーバー設定
+server:
+  port: 8888
+
+# セキュリティ設定
+spring:
+  security:
+    user:
+      name: config
+      password: config123
+
+# ログ設定
+logging:
+  level:
+    org.springframework.cloud.config: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Actuator設定
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,configprops
+  endpoint:
+    health:
+      show-details: always
+
+---
+# 開発環境設定
+spring:
+  config:
+    activate:
+      on-profile: dev
+  
+  cloud:
+    config:
+      server:
+        git:
+          uri: file:///tmp/config-repo
+          default-label: dev
+          search-paths: config/dev
+        native:
+          search-locations: classpath:/config/dev
+
+logging:
+  level:
+    com.transplant: DEBUG
+
+---
+# 本番環境設定
+spring:
+  config:
+    activate:
+      on-profile: prod
+  
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_REPO_URI:https://github.com/transplant/config-repo}
+          default-label: ${CONFIG_REPO_BRANCH:main}
+          search-paths: config/prod
+          username: ${CONFIG_REPO_USERNAME}
+          password: ${CONFIG_REPO_PASSWORD}
+
+logging:
+  level:
+    com.transplant: INFO
+    org.springframework.cloud.config: WARN
+
+server:
+  port: ${SERVER_PORT:8888} 

@@ -1,0 +1,59 @@
+export interface {{ interface.name }} {
+    id?: number;
+    {% for field in interface.fields %}
+    {{ field.name }}: {{ field.typescript_type }};
+    {% endfor %}
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+{% if interface.create_dto %}
+export interface Create{{ interface.name }}Dto {
+    {% for field in interface.fields %}
+    {% if not field.primary_key %}
+    {{ field.name }}: {{ field.typescript_type }};
+    {% endif %}
+    {% endfor %}
+}
+{% endif %}
+
+{% if interface.update_dto %}
+export interface Update{{ interface.name }}Dto {
+    {% for field in interface.fields %}
+    {% if not field.primary_key %}
+    {{ field.name }}?: {{ field.typescript_type }};
+    {% endif %}
+    {% endfor %}
+}
+{% endif %}
+
+{% if interface.search_params %}
+export interface {{ interface.name }}SearchParams {
+    {% for param in interface.search_params %}
+    {{ param.name }}?: {{ param.typescript_type }};
+    {% endfor %}
+    page?: number;
+    size?: number;
+    sort?: string;
+}
+{% endif %}
+
+{% if interface.response %}
+export interface {{ interface.name }}Response {
+    data: {{ interface.name }};
+    message?: string;
+    success: boolean;
+}
+{% endif %}
+
+{% if interface.list_response %}
+export interface {{ interface.name }}ListResponse {
+    data: {{ interface.name }}[];
+    total: number;
+    page: number;
+    size: number;
+    totalPages: number;
+    message?: string;
+    success: boolean;
+}
+{% endif %} 

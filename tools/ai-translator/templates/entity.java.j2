@@ -1,0 +1,80 @@
+package com.transplant.entity;
+
+import javax.persistence.*;
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.util.List;
+
+@Entity
+@Table(name = "{{ entity.table_name | default(entity.name | upper) }}")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class {{ entity.name }} {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    {% for field in entity.fields %}
+    @Column(name = "{{ field.column_name | default(field.name | upper) }}"{% if field.length %}, length = {{ field.length }}{% endif %}{% if field.nullable is defined and not field.nullable %}, nullable = false{% endif %})
+    {% if field.primary_key %}
+    @Id
+    {% endif %}
+    {% if field.unique %}
+    @Column(unique = true)
+    {% endif %}
+    private {{ field.java_type }} {{ field.name }};
+    
+    {% endfor %}
+    
+    @Column(name = "CREATED_AT")
+    private LocalDateTime createdAt;
+    
+    @Column(name = "UPDATED_AT")
+    private LocalDateTime updatedAt;
+    
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+    }
+    
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+    
+    {% if entity.relationships %}
+    // Relationships
+    {% for relationship in entity.relationships %}
+    {% if relationship.type == 'OneToMany' %}
+    @OneToMany(mappedBy = "{{ relationship.mapped_by }}", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<{{ relationship.target_entity }}> {{ relationship.field_name }};
+    
+    {% elif relationship.type == 'ManyToOne' %}
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "{{ relationship.join_column }}")
+    private {{ relationship.target_entity }} {{ relationship.field_name }};
+    
+    {% elif relationship.type == 'OneToOne' %}
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "{{ relationship.join_column }}")
+    private {{ relationship.target_entity }} {{ relationship.field_name }};
+    
+    {% elif relationship.type == 'ManyToMany' %}
+    @ManyToMany
+    @JoinTable(
+        name = "{{ relationship.join_table }}",
+        joinColumns = @JoinColumn(name = "{{ relationship.join_column }}"),
+        inverseJoinColumns = @JoinColumn(name = "{{ relationship.inverse_join_column }}")
+    )
+    private List<{{ relationship.target_entity }}> {{ relationship.field_name }};
+    
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+} 

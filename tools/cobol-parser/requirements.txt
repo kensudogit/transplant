@@ -1,0 +1,48 @@
+# COBOL Parser Requirements
+# COBOLソースコード解析・変換ツール
+
+# 基本ライブラリ
+requests==2.31.0
+click==8.1.7
+rich==13.7.0
+typer==0.9.0
+
+# テキスト処理
+regex==2023.10.3
+chardet==5.2.0
+
+# データ処理
+pandas==2.1.4
+numpy==1.25.2
+
+# 設定管理
+pyyaml==6.0.1
+toml==0.10.2
+
+# ログ・出力
+colorama==0.4.6
+tqdm==4.66.1
+
+# テスト
+pytest==7.4.3
+pytest-cov==4.1.0
+
+# 開発ツール
+black==23.11.0
+flake8==6.1.0
+mypy==1.7.1
+
+# レポート生成
+jinja2==3.1.2
+markdown==3.5.1
+
+# データベース
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+
+# グラフ生成
+matplotlib==3.8.2
+seaborn==0.13.0
+
+# 並列処理
+multiprocessing-logging==0.3.4 

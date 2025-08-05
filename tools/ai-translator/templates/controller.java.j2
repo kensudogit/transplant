@@ -1,0 +1,97 @@
+package com.transplant.controller;
+
+import com.transplant.dto.{{ controller.entity_name }}Dto;
+import com.transplant.service.{{ controller.entity_name }}Service;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import javax.validation.Valid;
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/{{ controller.entity_name | lower }}s")
+@RequiredArgsConstructor
+@Slf4j
+public class {{ controller.name }} {
+    
+    private final {{ controller.entity_name }}Service {{ controller.entity_name | lower }}Service;
+    
+    {% for endpoint in controller.endpoints %}
+    {% if endpoint.method == 'GET' and endpoint.path == '/{id}' %}
+    @GetMapping("/{id}")
+    public ResponseEntity<{{ controller.entity_name }}Dto> {{ endpoint.handler }}(@PathVariable Long id) {
+        log.info("Getting {{ controller.entity_name | lower }} by id: {}", id);
+        Optional<{{ controller.entity_name }}Dto> dto = {{ controller.entity_name | lower }}Service.findById(id);
+        return dto.map(ResponseEntity::ok)
+                  .orElse(ResponseEntity.notFound().build());
+    }
+    
+    {% elif endpoint.method == 'GET' and endpoint.path == '' %}
+    @GetMapping
+    public ResponseEntity<List<{{ controller.entity_name }}Dto>> {{ endpoint.handler }}() {
+        log.info("Getting all {{ controller.entity_name | lower }}s");
+        List<{{ controller.entity_name }}Dto> dtos = {{ controller.entity_name | lower }}Service.findAll();
+        return ResponseEntity.ok(dtos);
+    }
+    
+    {% elif endpoint.method == 'POST' %}
+    @PostMapping
+    public ResponseEntity<{{ controller.entity_name }}Dto> {{ endpoint.handler }}(@Valid @RequestBody {{ controller.entity_name }}Dto dto) {
+        log.info("Creating new {{ controller.entity_name | lower }}: {}", dto);
+        {{ controller.entity_name }}Dto createdDto = {{ controller.entity_name | lower }}Service.save(dto);
+        return ResponseEntity.ok(createdDto);
+    }
+    
+    {% elif endpoint.method == 'PUT' %}
+    @PutMapping("/{id}")
+    public ResponseEntity<{{ controller.entity_name }}Dto> {{ endpoint.handler }}(@PathVariable Long id, @Valid @RequestBody {{ controller.entity_name }}Dto dto) {
+        log.info("Updating {{ controller.entity_name | lower }} with id: {}", id);
+        try {
+            {{ controller.entity_name }}Dto updatedDto = {{ controller.entity_name | lower }}Service.update(id, dto);
+            return ResponseEntity.ok(updatedDto);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+    
+    {% elif endpoint.method == 'DELETE' %}
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> {{ endpoint.handler }}(@PathVariable Long id) {
+        log.info("Deleting {{ controller.entity_name | lower }} with id: {}", id);
+        {{ controller.entity_name | lower }}Service.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+    
+    {% elif endpoint.method == 'PATCH' %}
+    @PatchMapping("/{id}")
+    public ResponseEntity<{{ controller.entity_name }}Dto> {{ endpoint.handler }}(@PathVariable Long id, @RequestBody {{ controller.entity_name }}Dto dto) {
+        log.info("Partially updating {{ controller.entity_name | lower }} with id: {}", id);
+        try {
+            {{ controller.entity_name }}Dto updatedDto = {{ controller.entity_name | lower }}Service.update(id, dto);
+            return ResponseEntity.ok(updatedDto);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+    
+    {% else %}
+    @{{ endpoint.method }}Mapping("{{ endpoint.path }}")
+    public ResponseEntity<?> {{ endpoint.handler }}({% for param in endpoint.parameters %}{{ param.annotation }} {{ param.type }} {{ param.name }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+        log.info("Executing custom endpoint {{ endpoint.handler }}");
+        // TODO: Implement custom endpoint logic
+        return ResponseEntity.ok().build();
+    }
+    
+    {% endif %}
+    {% endfor %}
+    
+    // Exception handling
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<String> handleException(Exception e) {
+        log.error("Error in {{ controller.name }}: ", e);
+        return ResponseEntity.internalServerError().body("Internal server error: " + e.getMessage());
+    }
+} 

@@ -1,0 +1,400 @@
+version: '3.8'
+
+services:
+  # DB2 データベース（患者管理用）
+  db2-patient:
+    image: ibmcom/db2:11.5.8.0
+    container_name: transplant-db2-patient
+    environment:
+      - DB2INST1_PASSWORD=password
+      - DB2INSTANCE=db2inst1
+      - DBNAME=TRANSPLANT_PATIENT_DEV
+      - LICENSE=accept
+      - PERSISTENT_HOME=true
+    ports:
+      - "50000:50000"
+    volumes:
+      - db2_patient_data:/database
+      - ./db2/init:/var/custom
+    command: bash -c "if [ ! -f /database/.initialized ]; then /var/custom/init-db.sh && touch /database/.initialized; fi && /opt/ibm/db2/V11.5/bin/db2start && tail -f /dev/null"
+    healthcheck:
+      test: ["CMD", "/opt/ibm/db2/V11.5/bin/db2", "connect", "to", "TRANSPLANT_PATIENT_DEV", "user", "db2inst1", "using", "password"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # DB2 データベース（臓器管理用）
+  db2-organ:
+    image: ibmcom/db2:11.5.8.0
+    container_name: transplant-db2-organ
+    environment:
+      - DB2INST1_PASSWORD=password
+      - DB2INSTANCE=db2inst1
+      - DBNAME=TRANSPLANT_ORGAN_DEV
+      - LICENSE=accept
+      - PERSISTENT_HOME=true
+    ports:
+      - "50001:50000"
+    volumes:
+      - db2_organ_data:/database
+      - ./db2/init:/var/custom
+    command: bash -c "if [ ! -f /database/.initialized ]; then /var/custom/init-db.sh && touch /database/.initialized; fi && /opt/ibm/db2/V11.5/bin/db2start && tail -f /dev/null"
+    healthcheck:
+      test: ["CMD", "/opt/ibm/db2/V11.5/bin/db2", "connect", "to", "TRANSPLANT_ORGAN_DEV", "user", "db2inst1", "using", "password"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Service Registry (Eureka)
+  service-registry:
+    build:
+      context: ../microservices/service-registry
+      dockerfile: Dockerfile
+    container_name: transplant-service-registry
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    depends_on:
+      - db2-patient
+      - db2-organ
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Config Server
+  config-server:
+    build:
+      context: ../microservices/config-server
+      dockerfile: Dockerfile
+    container_name: transplant-config-server
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    depends_on:
+      - service-registry
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Patient Management Service
+  patient-service:
+    build:
+      context: ../microservices/patient-service
+      dockerfile: Dockerfile
+    container_name: transplant-patient-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_DATASOURCE_URL=jdbc:db2://db2-patient:50000/TRANSPLANT_PATIENT_DEV
+      - SPRING_DATASOURCE_USERNAME=db2inst1
+      - SPRING_DATASOURCE_PASSWORD=password
+    ports:
+      - "8081:8081"
+    depends_on:
+      db2-patient:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    volumes:
+      - patient_service_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Organ Management Service
+  organ-service:
+    build:
+      context: ../microservices/organ-service
+      dockerfile: Dockerfile
+    container_name: transplant-organ-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_DATASOURCE_URL=jdbc:db2://db2-organ:50000/TRANSPLANT_ORGAN_DEV
+      - SPRING_DATASOURCE_USERNAME=db2inst1
+      - SPRING_DATASOURCE_PASSWORD=password
+    ports:
+      - "8082:8082"
+    depends_on:
+      db2-organ:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    volumes:
+      - organ_service_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Compatibility Service
+  compatibility-service:
+    build:
+      context: ../microservices/compatibility-service
+      dockerfile: Dockerfile
+    container_name: transplant-compatibility-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    ports:
+      - "8083:8083"
+    depends_on:
+      - service-registry
+      - config-server
+    volumes:
+      - compatibility_service_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Notification Service
+  notification-service:
+    build:
+      context: ../microservices/notification-service
+      dockerfile: Dockerfile
+    container_name: transplant-notification-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    ports:
+      - "8084:8084"
+    depends_on:
+      - service-registry
+      - config-server
+    volumes:
+      - notification_service_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Reporting Service
+  reporting-service:
+    build:
+      context: ../microservices/reporting-service
+      dockerfile: Dockerfile
+    container_name: transplant-reporting-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    ports:
+      - "8085:8085"
+    depends_on:
+      - service-registry
+      - config-server
+    volumes:
+      - reporting_service_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ../microservices/api-gateway
+      dockerfile: Dockerfile
+    container_name: transplant-api-gateway
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      - service-registry
+      - config-server
+      - patient-service
+      - organ-service
+      - compatibility-service
+      - notification-service
+      - reporting-service
+    volumes:
+      - api_gateway_logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Frontend Application (React + Next.js)
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: transplant-frontend
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-gateway
+    volumes:
+      - frontend_logs:/app/logs
+      - ../frontend:/app
+      - /app/node_modules
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Redis キャッシュ
+  redis:
+    image: redis:7-alpine
+    container_name: transplant-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Kafka メッセージング
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    container_name: transplant-kafka
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "29092:29092"
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Zookeeper (Kafka依存)
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    container_name: transplant-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    healthcheck:
+      test: ["CMD", "echo", "ruok", "|", "nc", "localhost", "2181"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus 監視
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: transplant-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    depends_on:
+      - api-gateway
+      - patient-service
+      - organ-service
+
+  # Grafana ダッシュボード
+  grafana:
+    image: grafana/grafana:latest
+    container_name: transplant-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources
+    depends_on:
+      - prometheus
+
+  # Zipkin 分散トレーシング
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: transplant-zipkin
+    ports:
+      - "9411:9411"
+    environment:
+      - STORAGE_TYPE=memory
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9411/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  db2_patient_data:
+    driver: local
+  db2_organ_data:
+    driver: local
+  patient_service_logs:
+    driver: local
+  organ_service_logs:
+    driver: local
+  compatibility_service_logs:
+    driver: local
+  notification_service_logs:
+    driver: local
+  reporting_service_logs:
+    driver: local
+  api_gateway_logs:
+    driver: local
+  frontend_logs:
+    driver: local
+  redis_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  default:
+    name: transplant-network 
