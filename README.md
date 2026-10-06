@@ -1,4 +1,44 @@
-# Transplant Management System - Microservices Migration Project
+# Mainframe Modernization — Transplant Management System
+
+> **COBOL-to-Cloud Migration** — IBM z/OS / COBOL / CICS / DB2で構成された移植管理システムを、Java / Spring BootマイクロサービスとAWSへ段階移行するアーキテクチャ検証プロジェクトです。
+>
+> **Stack:** COBOL · CICS · DB2 · Java 17 · Spring Boot · Spring Cloud · React · Next.js · Kafka · Docker · Kubernetes · AWS
+
+## Migration Architecture
+
+```text
+IBM z/OS
+COBOL + CICS + JCL + DB2
+          │
+          ▼
+Domain decomposition
+          │
+          ├── Patient Service
+          ├── Organ Service
+          ├── Compatibility Service
+          ├── Notification Service
+          └── Reporting Service
+          │
+          ▼
+Spring Cloud / Kafka / DB2
+          │
+          ▼
+Docker / Kubernetes / AWS
+```
+
+## Engineering Focus
+
+- COBOL / CICS業務資産のドメイン分解
+- モノリスからマイクロサービスへの段階移行
+- DB2資産を考慮したデータ移行
+- Saga / CQRS / Event Sourcingを含む分散設計
+- Kafkaによるイベント駆動連携
+- OAuth2 / JWT / mTLSを含むセキュリティ
+- Kubernetes / AWSを利用したクラウド移行
+
+## Portfolio Context
+
+This repository represents the **Legacy Modernization / Mainframe Migration** track and extends the ANDPAD architecture-migration series into COBOL, CICS and DB2 modernization.
 
 ## 概要
 移植管理システム - IBMメインフレームCOBOLからマイクロサービス + Spring Boot + DB2 + AWS + Docker環境への移植プロジェクト
